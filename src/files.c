@@ -3,7 +3,7 @@
 #include <assert.h>
 
 
-void get_file(const wchar_t *filename, FileMap *fm, char mode, bool open_w_nullterm) {
+void get_file(const wchar_t *filename, FileMap *fm, char mode) {
     assert(mode == 'r' || mode == 'w');
 
     DWORD file_flags = 0;
@@ -36,17 +36,8 @@ void get_file(const wchar_t *filename, FileMap *fm, char mode, bool open_w_nullt
     LARGE_INTEGER filesize;
     GetFileSizeEx(fd, &filesize);
 
-    char *map = NULL;
-    if (mode == 'r') {
-        if (open_w_nullterm) { filesize.QuadPart++; }
-        map = malloc(filesize.QuadPart);
-        if (open_w_nullterm) { map[filesize.QuadPart-1] = '\0'; }
 
-        DWORD read;
-        ReadFile(fd, map, filesize.QuadPart, &read, NULL);
-    }
-
-    fm->fd = fd; fm->map = map; fm->mapsize = filesize.QuadPart;
+    fm->fd = fd; fm->mapsize = filesize.QuadPart;
 }
 
 
@@ -69,7 +60,21 @@ void write_to_file(FileMap *file, char *data, int size) {
 }
 
 
+int read_file_into(FileMap *file, unsigned char *dst, unsigned int bufsize) {
+    DWORD read;
+
+    bool res = ReadFile(file->fd, dst, bufsize, &read, NULL);
+
+    if (!res) {
+        DWORD dwError = GetLastError();
+        wprintf(L"Could not read file. Error code: 0x%X\n", dwError);
+        return 0;
+    }
+
+    return read;
+}
+
+
 void close_file(FileMap *fm) {
-    free(fm->map);
     CloseHandle(fm->fd);
 }

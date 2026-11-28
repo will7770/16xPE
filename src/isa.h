@@ -5,9 +5,14 @@
 typedef enum {
     ADDI,
     ADD,
+    SUB,
+    SUBI,
+    LW,
+    LB,
+    SW,
+    SB,
+    SYSCALL,
+    KILL,
 
     INSTR_END,
 } INSTR;
-
-
-typedef void (*exec_func)(unsigned short PC);

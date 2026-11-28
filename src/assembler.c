@@ -34,7 +34,8 @@ struct instr_metadata {
 
 static const struct instr_metadata instr_md_table[INSTR_END] = {
     [ADDI] = { "addi", { TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 4 },
-    [ADD] = { "add", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 }
+    [ADD] = { "add", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [KILL] = { "kill", {TK_NEWLINE}, 1},
 };
 
 
@@ -53,6 +54,7 @@ typedef struct {
 
 typedef struct {
     FileMap source, dest;
+    unsigned char *source_map;
 
     PARSE_STAGE stage;
 
@@ -69,8 +71,8 @@ typedef struct {
 
 
 
-Token get_token(char **cursor) {
-    char *work_mem = *cursor;
+Token get_token(unsigned char **cursor) {
+    char *work_mem = (char*)*cursor;
     Token token;
     token.type = TK_BULLSHIT;
 
@@ -130,7 +132,7 @@ Token get_token(char **cursor) {
         }
     }
 
-    *cursor = work_mem + token.length;
+    *cursor = ((unsigned char*)work_mem + token.length);
     return token;
 }
 
@@ -140,13 +142,22 @@ void stage_instr_fetch(ParserContext *ctx, Token *tk);
 void stage_finish(ParserContext *ctx, Token *tk);
 void make_instruction_binary(ParserContext *ctx);
 
-void assemble(const wchar_t *filename) {
+void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
     ParserContext ctx = {0};
 
-    get_file(filename, &ctx.source, 'r', true);
-    get_file(L"result.bin", &ctx.dest, 'w', false);
+    // read and load .asm file into memory
+    get_file(filename, &ctx.source, 'r');
 
-    char *cursor = ctx.source.map;
+    ctx.source.mapsize++;
+    ctx.source_map = malloc(ctx.source.mapsize); // TODO: fix file size can exceed ad. memory range
+
+    int read = read_file_into(&ctx.source, ctx.source_map, ctx.source.mapsize-1);
+    ctx.source_map[read] = '\0';
+
+    // prepare result binary file
+    get_file(dst_filename, &ctx.dest, 'w');
+
+    unsigned char *cursor = ctx.source_map;
 
     ctx.stage = ST_FREE;
     ctx.current_line = 1;
@@ -186,6 +197,7 @@ void assemble(const wchar_t *filename) {
     }
 
     close_file(&ctx.source);
+    free(ctx.source_map);
     close_file(&ctx.dest);
 }
 

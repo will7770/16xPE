@@ -3,6 +3,9 @@
 #include <stdint.h>
 
 
+#define ADDRESSABLE_MEM 0x10000
+
+
 typedef struct {
     unsigned short PC;
     unsigned short reg_file[7];
@@ -11,5 +14,10 @@ typedef struct {
 
 typedef struct {
     CPU cpu;
-    char *memory;
-} Emulator;
+    unsigned char ROM[ADDRESSABLE_MEM];
+    unsigned char RAM[ADDRESSABLE_MEM];
+    bool active;
+} Device;
+
+
+void run(wchar_t *bin_filaname);
