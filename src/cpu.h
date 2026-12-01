@@ -8,7 +8,7 @@
 
 typedef struct {
     unsigned short PC;
-    unsigned short reg_file[7];
+    unsigned short reg_file[8];
 } CPU;
 
 

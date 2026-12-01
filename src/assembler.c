@@ -28,13 +28,19 @@ typedef enum {
 
 struct instr_metadata {
     char name[10];
-    TOKENTYPE template[4];
+    TOKENTYPE template[6];
     int template_len;
 };
 
 static const struct instr_metadata instr_md_table[INSTR_END] = {
     [ADDI] = { "addi", { TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 4 },
     [ADD] = { "add", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [SUB] = { "sub", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [SW] = { "sw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [LW] = { "lw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [JEQ] = { "jeq", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 6 },
+    [JLE] = { "jle", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 6 },
+    [JMP] = { "jmp", { TK_IMMEDIATE, TK_NEWLINE }, 2 },
     [KILL] = { "kill", {TK_NEWLINE}, 1},
 };
 
@@ -76,10 +82,16 @@ Token get_token(unsigned char **cursor) {
     Token token;
     token.type = TK_BULLSHIT;
 
+    bool reading_comment = false;
     for (;;work_mem++) {
-        if (*work_mem != ' ') {
-            break;
+        if (reading_comment == true) {
+            if (*work_mem == '\r') break;
         }
+        else {
+            if (*work_mem == '#') reading_comment = true;
+            else if (*work_mem != ' ') break;
+        }
+
     }
 
     token.length = 1;
@@ -107,12 +119,12 @@ Token get_token(unsigned char **cursor) {
         token.length++;
     }
     // regs
-    else if ((token.length == 2) && (symbol == 'x' || symbol == 'X') && (lookahead >= '0' && lookahead <= '8')) {
+    else if ((token.length == 2) && (symbol == 'x' || symbol == 'X') && (lookahead >= '0' && lookahead <= '7')) {
         token.type = TK_REGISTER;
         token.reg_number = lookahead - '0';
     }
     // immediate values 
-    else if (symbol >= '0' && symbol <= '9') {
+    else if ((symbol >= '0' && symbol <= '9') || symbol == '-') {
         char *bad_addr;
         int tmp = (int)strtol(work_mem, &bad_addr, 0);
         if (bad_addr != work_mem && isspace(*bad_addr)) {
@@ -167,11 +179,6 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
         Token tk = get_token(&cursor);
         ctx.current_column += tk.length;
 
-        if (tk.type == TK_NEWLINE) {
-            ctx.current_column = 1;
-            ctx.current_line++;
-        }
-
         switch (ctx.stage) {
             case ST_FREE:
             stage_free(&ctx, &tk);
@@ -186,6 +193,11 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
             // case ST_FINISH:
             // stage_finish(&ctx, &tk);
             // break;
+        }
+
+        if (tk.type == TK_NEWLINE) {
+            ctx.current_column = 1;
+            ctx.current_line++;
         }
 
     }
@@ -261,11 +273,17 @@ void make_instruction_binary(ParserContext *ctx) {
             break;
 
             case TK_IMMEDIATE:
-            char num_bit_cnt = 32 - __builtin_clz(tok->imm);
-            if (num_bit_cnt - bits_remaining > 0) {
-                tok->imm >>= num_bit_cnt - bits_remaining;
+            int compacted_int = (tok->imm << bits_remaining) >> bits_remaining;
+
+            if (compacted_int != tok->imm) {
+                printf("Immediate overflow error at %d:%d. Should be +-%d\n", ctx->current_line, ctx->current_column, ((1U << bits_remaining)-1));
+                ctx->stage = ST_ERROR;
+                return;
             }
-            buffer |= tok->imm;
+
+            compacted_int &= ((1U << bits_remaining) - 1);
+
+            buffer |= compacted_int;
             bits_remaining = 0;
             break;
 
