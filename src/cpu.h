@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 
-#define ADDRESSABLE_MEM 0x10000
+#define ADDRESSABLE_MEM 0xFFFF
 
 
 typedef struct {

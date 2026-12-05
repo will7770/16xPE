@@ -41,7 +41,7 @@ void get_file(const wchar_t *filename, FileMap *fm, char mode) {
 }
 
 
-void write_to_file(FileMap *file, char *data, int size) {
+void write_to_file(FileMap *file, unsigned char *data, int size) {
     DWORD bytes_written = 0;
 
     BOOL res = WriteFile(

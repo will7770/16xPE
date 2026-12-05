@@ -2,35 +2,13 @@
 #include <string.h>
 #include <stdio.h>
 #include "cpu.h"
+#include "assembler_internal.h"
+#include "array.h"
 #include "isa.h"
 #include "files.h"
 
 
 
-typedef enum {
-    ST_FREE,
-    ST_INSTR_FETCH,
-    ST_ERROR,
-    ST_FINISH
-} PARSE_STAGE;
-
-
-typedef enum {
-    TK_INSTRUCTION,
-    TK_REGISTER,
-    TK_IMMEDIATE,
-    TK_NEWLINE,
-    TK_COMMA,
-    TK_END,
-    TK_BULLSHIT,
-} TOKENTYPE;
-
-
-struct instr_metadata {
-    char name[10];
-    TOKENTYPE template[6];
-    int template_len;
-};
 
 static const struct instr_metadata instr_md_table[INSTR_END] = {
     [ADDI] = { "addi", { TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 4 },
@@ -45,35 +23,6 @@ static const struct instr_metadata instr_md_table[INSTR_END] = {
 };
 
 
-typedef struct {
-    TOKENTYPE type;
-    union {
-        int reg_number;
-        int imm;
-        INSTR instr_type;
-    };
-
-    int length;
-} Token;
-
-
-
-typedef struct {
-    FileMap source, dest;
-    unsigned char *source_map;
-
-    PARSE_STAGE stage;
-
-    INSTR target_instr;
-    int instr_tpl_step;
-
-    int current_line;
-    int current_column;
-
-    unsigned short instr_buffer;
-    Token context_tokens[6];
-    int context_tk_length;
-} ParserContext;
 
 
 
@@ -149,37 +98,42 @@ Token get_token(unsigned char **cursor) {
 }
 
 
+void init_parser_context(ParserContext *ctx, const wchar_t *filename, const wchar_t *dst_filename) {
+    ctx->buffer_cursor = 0;
+    ctx->current_column = 1;
+    ctx->current_line = 1;
+    ctx->stage = ST_FREE;
+
+    // read and load .asm file into memory
+    get_file(filename, &ctx->source, 'r');
+    ctx->source.mapsize++;
+    ctx->source_map = malloc(ctx->source.mapsize); // TODO: fix file size can exceed ad. memory range
+
+    int read = read_file_into(&ctx->source, ctx->source_map, ctx->source.mapsize-1);
+    ctx->source_map[read] = '\0';
+
+    // prepare result binary file
+    get_file(dst_filename, &ctx->dest, 'w');
+}
+
+
 void stage_free(ParserContext *ctx, Token *tk);
 void stage_instr_fetch(ParserContext *ctx, Token *tk);
 void stage_finish(ParserContext *ctx, Token *tk);
 void make_instruction_binary(ParserContext *ctx);
 
 void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
-    ParserContext ctx = {0};
+    ParserContext *ctx = malloc(sizeof(ParserContext));
+    init_parser_context(&ctx, filename, dst_filename);
 
-    // read and load .asm file into memory
-    get_file(filename, &ctx.source, 'r');
+    unsigned char *cursor = ctx->source_map;
 
-    ctx.source.mapsize++;
-    ctx.source_map = malloc(ctx.source.mapsize); // TODO: fix file size can exceed ad. memory range
 
-    int read = read_file_into(&ctx.source, ctx.source_map, ctx.source.mapsize-1);
-    ctx.source_map[read] = '\0';
-
-    // prepare result binary file
-    get_file(dst_filename, &ctx.dest, 'w');
-
-    unsigned char *cursor = ctx.source_map;
-
-    ctx.stage = ST_FREE;
-    ctx.current_line = 1;
-    ctx.current_column = 1;
-
-    while (ctx.stage != ST_FINISH && ctx.stage != ST_ERROR) {
+    while (ctx->stage != ST_FINISH && ctx->stage != ST_ERROR) {
         Token tk = get_token(&cursor);
-        ctx.current_column += tk.length;
+        ctx->current_column += tk.length;
 
-        switch (ctx.stage) {
+        switch (ctx->stage) {
             case ST_FREE:
             stage_free(&ctx, &tk);
             break;
@@ -196,21 +150,23 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
         }
 
         if (tk.type == TK_NEWLINE) {
-            ctx.current_column = 1;
-            ctx.current_line++;
+            ctx->current_column = 1;
+            ctx->current_line++;
         }
 
     }
-    if (ctx.stage == ST_FINISH) {
-        printf("File assembled successfully. Lines read: %d:%d\n", ctx.current_line, ctx.current_column);
+    if (ctx->stage == ST_FINISH) {
+        write_to_file(&ctx->dest, ctx->instruction_buffer, ctx->buffer_cursor);
+        printf("File assembled successfully. Lines read: %d:%d\n", ctx->current_line, ctx->current_column);
     }
     else {
         printf("File assembly failed due to the error above.\n");
     }
 
-    close_file(&ctx.source);
-    free(ctx.source_map);
-    close_file(&ctx.dest);
+    close_file(&ctx->source);
+    free(ctx->source_map);
+    close_file(&ctx->dest);
+    free(ctx);
 }
 
 
@@ -273,16 +229,16 @@ void make_instruction_binary(ParserContext *ctx) {
             break;
 
             case TK_IMMEDIATE:
-            int compacted_int = (tok->imm << bits_remaining) >> bits_remaining;
+            int compacted_int = tok->imm;
+            compacted_int = (compacted_int << (32 - bits_remaining)) >> (32 - bits_remaining);
 
             if (compacted_int != tok->imm) {
-                printf("Immediate overflow error at %d:%d. Should be +-%d\n", ctx->current_line, ctx->current_column, ((1U << bits_remaining)-1));
+                printf("Immediate overflow error at %d:%d. Should be +-%d\n", ctx->current_line, ctx->current_column, ((1U << (bits_remaining-1))));
                 ctx->stage = ST_ERROR;
                 return;
             }
 
             compacted_int &= ((1U << bits_remaining) - 1);
-
             buffer |= compacted_int;
             bits_remaining = 0;
             break;
@@ -291,5 +247,6 @@ void make_instruction_binary(ParserContext *ctx) {
             break;
         }
     }
-    write_to_file(&ctx->dest, (char*)&buffer, sizeof(unsigned short));
+    memcpy(ctx->instruction_buffer + ctx->buffer_cursor, &buffer, sizeof(unsigned short));
+    ctx->buffer_cursor += sizeof(unsigned short);
 }
