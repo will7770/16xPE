@@ -29,11 +29,12 @@ void *array_grow(void* arr, int type_size) {
 }
 
 
-#define arr_push(arr, element)                          \
+#define array_push(arr, element)                        \
 do {                                                    \
     (arr) = array_grow((arr), sizeof(*(arr)));          \
     ArrayHeader *head = get_header((arr));              \
     (arr)[head->length] = element;                      \
+    head->length++;                                     \
 } while(0);                                             \
 
 

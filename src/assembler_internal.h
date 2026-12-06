@@ -18,6 +18,7 @@ typedef enum {
     TK_IMMEDIATE,
     TK_NEWLINE,
     TK_COMMA,
+    TK_LABEL,
     TK_END,
     TK_BULLSHIT,
 } TOKENTYPE;
@@ -38,16 +39,32 @@ typedef struct {
         int reg_number;
         int imm;
         INSTR instr_type;
+        unsigned long long label_hash;
     };
 
     int length;
 } Token;
 
 
+typedef struct {
+    unsigned long long string_hash;
+    unsigned int next_instruction_offset;
+} LabelRecord;
+
+
+typedef struct {
+    unsigned long long string_hash;
+    unsigned int parent_instruction_offset;
+    unsigned char offset_in_instruction;
+} RequestLabel;
+
 
 typedef struct {
     unsigned char instruction_buffer[ADDRESSABLE_MEM];
     int buffer_cursor;
+
+    LabelRecord *label_records;
+    RequestLabel *requesting_labels;
 
     FileMap source, dest;
     unsigned char *source_map;
@@ -61,5 +78,4 @@ typedef struct {
     int current_column;
 
     Token context_tokens[6];
-    int context_tk_length;
 } ParserContext;
