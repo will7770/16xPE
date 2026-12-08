@@ -163,9 +163,7 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
 
             default:
             break;
-            // case ST_FINISH:
-            // stage_finish(&ctx, &tk);
-            // break;
+
         }
 
         if (tk.type == TK_NEWLINE) {
@@ -293,8 +291,9 @@ bool write_label_data(unsigned char *instruction_buffer, LabelRecord *rec, Reque
     char i_off = request->offset_in_instruction;
 
     short label_offset = rec->next_instruction_offset - request->parent_instruction_offset;
+    short shifted = ((label_offset << i_off) >> i_off);
 
-    if (((label_offset << i_off) >> i_off) != label_offset) {
+    if (shifted != label_offset) {
         return false;
     }
 
@@ -314,7 +313,8 @@ bool correct_labels(ParserContext *ctx) {
             if (ctx->requesting_labels[i].string_hash == ctx->label_records[a].string_hash) {
                 bool r = write_label_data(ctx->instruction_buffer, &ctx->label_records[a], &ctx->requesting_labels[i]);
                 if (r == false) {
-                    printf("Label on line %d cannot be reached, out of bounds.\n", ctx->requesting_labels[i].line);
+                    short max_offset = 1 << (16 - ctx->requesting_labels[i].offset_in_instruction);
+                    printf("Label on line %d cannot be reached, out of bounds. Maximum offset: +-%d\n", ctx->requesting_labels[i].line, max_offset);
                     return false;
                 }
                 found = true;
