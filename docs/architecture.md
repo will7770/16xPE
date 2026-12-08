@@ -1,17 +1,18 @@
 ```mermaid
 flowchart TD
-    subgraph Assembly Mode ["-a (Assembler)"]
-        A[Source File .asm] --> B[Lexer: Character to Token Stream]
-        B --> C[Parser: Syntax & Template Validation]
-        C --> D[Label Resolver: Address Mapping]
-        D --> E[Code Generator: Binary Encoding]
-        E --> F[(Output Binary .bin)]
+    subgraph AssemblyMode ["&nbsp;-a (Assembler)&nbsp;"]
+        A["Source File (.asm)"] --> B["Lexer:<br/>Character to Token Stream"]
+        B --> C["Parser:<br/>Syntax & Template Validation"]
+        C --> D["Label Resolver:<br/>Address Mapping"]
+        D --> E["Code Generator:<br/>Binary Encoding"]
+        E --> F[("Output Binary (.bin)")]
     end
 
-    subgraph Execution Mode ["-e (CPU Emulator)"]
-        F --> G[Loader: Write to Instruction Memory]
-        G --> H{Fetch-Decode-Execute Loop}
-        H -->|Next Instruction| H
-        H -->|KILL 0x0B| I[Halt Execution]
+    subgraph ExecutionMode ["&nbsp;-e (CPU Emulator)&nbsp;"]
+        F --> G["Loader:<br/>Write to Instruction Memory"]
+        G --> H{"Fetch-Decode<br/>Execute Loop"}
+        H -->|"Next Instruction"| H
+        H -->|"KILL 0x0B"| I["Halt Execution"]
     end
+
 ```
