@@ -16,6 +16,36 @@ typedef unsigned short _register;
 
 
 
+
+void syscall_write(Device *dev) {
+    CPU *cpu = &dev->cpu;
+    unsigned short str_pointer = cpu->reg_file[6];
+    unsigned short len_in_bytes = cpu->reg_file[5];
+
+    for (int i = 0; i < len_in_bytes; i++) {
+        printf("%d\n", dev->RAM[str_pointer + i]);
+    }
+}
+
+
+void syscall_regdump(Device *dev) {
+    for (int i = 0; i < 8; i++) {
+        printf("%hu\n", dev->cpu.reg_file[i]);
+    }
+}
+
+
+typedef void (*syscall_func)(Device *dev);
+void exec_syscall(Device *dev, unsigned short buffer) {
+    static const syscall_func syscalls[] = {
+        [1] = syscall_write,
+        [2] = syscall_regdump,
+    };
+    syscalls[dev->cpu.reg_file[7]](dev);
+}
+
+
+
 void exec_addi(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
     short i = (short)GET_IMMEDIATE_S(7, buffer);
@@ -43,7 +73,7 @@ void exec_lw(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
     _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
 
-    *reg1 = dev->RAM[*reg2];
+    memcpy(reg1, &dev->RAM[*reg2], sizeof(unsigned short));
 }
 
 
@@ -51,7 +81,23 @@ void exec_sw(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
     _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
 
-    dev->RAM[*reg1] = *reg2;
+    memcpy(&dev->RAM[*reg1], reg2, sizeof(unsigned short));
+}
+
+
+void exec_lb(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+
+    memcpy(reg1, &dev->RAM[*reg2], sizeof(unsigned char));
+}
+
+
+void exec_sb(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+
+    memcpy(&dev->RAM[*reg1], reg2, sizeof(unsigned char));
 }
 
 
@@ -98,10 +144,13 @@ static const exec_func instruction_executors[INSTR_END] = {
     [SUB] = exec_sub,
     [LW] = exec_lw,
     [SW] = exec_sw,
+    [LB] = exec_lb,
+    [SB] = exec_sb,
     [JEQ] = exec_jeq,
     [JLE] = exec_jle,
     [JMP] = exec_jmp,
     [KILL] = exec_kill,
+    [SYSCALL] = exec_syscall,
 };
 
 
@@ -133,10 +182,5 @@ void run(wchar_t *bin_filaname) {
         instruction_executors[instruction](&dev, buffer);
 
         dev.cpu.PC += sizeof(unsigned short);
-    }
-
-    // DEBUG
-    for (int i = 0; i < 8; i++) {
-        printf("%hu\n", dev.cpu.reg_file[i]);
     }
 }

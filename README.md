@@ -21,7 +21,7 @@
 * *Labels* are defined by typing any string with a dot before it. (ex. ``.my_label``)
 * *Comments* are defined by using a ``#``. Everything beyond them on the same line wont be read
 
-> [NOTE]
+> [!NOTE]
 > Every program MUST include a ``kill`` instruction in some way. Executing a program without this instruction inevitably leads to undefined behaviour.
 ---
 
@@ -29,22 +29,22 @@
 
 ### Prerequisites
 * Windows OS
-* A C compiler (`GCC` / MinGW, `Clang`, or `MSVC`)
+* A C compiler
 
 ### Build & Run
 > Download windows executable OR
 ```bash
 # Clone the repository
-git clone https://github.com
+git clone https://github.com/will7770/16xPE.git
 cd 16xPE
 
 # Compile the project (edit the makefile if u need)
 make
 
 # Assemble (-a flag makes the program assemble your file. -o flag specifies output file)
-.bin\16xPE.exe .\example_multiplication.asm -a -o multiplication.bin
+.\bin\16xPE.exe .\example_multiplication.asm -a -o multiplication.bin
 # Execute binary (-e flag executes the file)
-.bin\16xPE.exe .\multiplication.bin -e
+.\bin\16xPE.exe .\multiplication.bin -e
 ```
 
 ---
@@ -61,7 +61,7 @@ addi x2, 1      # Increment step (x2 = 1)
 
 .loop
     jeq x1, x0, .end     # If x0 == x1, jump to 'end'
-    add x1, x2           # x0 = x0 + 1
+    add x0, x2           # x0 = x0 + 1
     jmp .loop            # Repeat loop
 
 .end
@@ -88,7 +88,16 @@ addi x2, 1      # Increment step (x2 = 1)
 | `0x0B` | **`KILL`** | `none` | `none` | `none` | Halt processor execution |
 
 ---
+### System Calls 
 
+System calls are triggered via the `syscall` instruction. The syscall number is passed in register `x7`, arguments are passed in `x6` and so below. Return values are placed back into `x7`.
+
+| ID  | Name | Arguments | Returns | Description |
+| :---: | :--- | :--- | :---: | :--- |
+| `0x01` | **`write`** | `x6`: address, `x5`: byte amount | `none` | Writes bytes to stdout  |
+| `0x02` | **`regdump`** | `none` | `none` | Dumps every register into stdout |
+
+---
 ## Roadmap
 
 ### Necessary

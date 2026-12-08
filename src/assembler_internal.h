@@ -41,6 +41,7 @@ typedef struct {
         INSTR instr_type;
         unsigned long long label_hash;
     };
+    unsigned char *debug_address;
 
     int length;
 } Token;
@@ -56,6 +57,7 @@ typedef struct {
     unsigned long long string_hash;
     unsigned int parent_instruction_offset;
     unsigned char offset_in_instruction;
+    unsigned int line;
 } RequestLabel;
 
 

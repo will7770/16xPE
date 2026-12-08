@@ -17,10 +17,13 @@ static const struct instr_metadata instr_md_table[INSTR_END] = {
     [SUB] = { "sub", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SW] = { "sw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [LW] = { "lw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [SB] = { "sb", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [LB] = { "lb", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [JEQ] = { "jeq", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 6 },
     [JLE] = { "jle", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 6 },
     [JMP] = { "jmp", { TK_LABEL, TK_NEWLINE }, 2 },
     [KILL] = { "kill", {TK_NEWLINE}, 1},
+    [SYSCALL] = { "syscall", { TK_NEWLINE }, 1 },
 };
 
 
@@ -54,7 +57,7 @@ Token get_token(unsigned char **cursor) {
             reading_label = true;
             token.length = 0;
         }
-        else if (isspace(lookahead) || lookahead == '\0' || lookahead == ',') {
+        else if (isspace(lookahead) || lookahead == '\0' || lookahead == ',' || lookahead == '#') {
             break;
         }
     }
@@ -73,7 +76,6 @@ Token get_token(unsigned char **cursor) {
     else if (symbol == '.') {
         token.type = TK_LABEL;
         token.label_hash = hash_string(work_mem + 1, token.length-1);
-        token.length += 2; // count along with \r\n
     }
     else if (symbol == '\r' && lookahead == '\n') {
         token.type = TK_NEWLINE;
@@ -105,6 +107,7 @@ Token get_token(unsigned char **cursor) {
         }
     }
 
+    token.debug_address = (unsigned char*)work_mem;
     *cursor = ((unsigned char*)work_mem + token.length);
     return token;
 }
@@ -112,7 +115,7 @@ Token get_token(unsigned char **cursor) {
 
 void init_parser_context(ParserContext *ctx, const wchar_t *filename, const wchar_t *dst_filename) {
     ctx->buffer_cursor = 0;
-    ctx->current_column = 1;
+    ctx->current_column = 0;
     ctx->current_line = 1;
     ctx->stage = ST_FREE;
 
@@ -132,7 +135,7 @@ void init_parser_context(ParserContext *ctx, const wchar_t *filename, const wcha
 }
 
 
-void stage_free(ParserContext *ctx, Token *tk, unsigned char *nearby);
+void stage_free(ParserContext *ctx, Token *tk);
 void stage_instr_fetch(ParserContext *ctx, Token *tk);
 void stage_finish(ParserContext *ctx, Token *tk);
 void make_instruction_binary(ParserContext *ctx);
@@ -151,7 +154,7 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
 
         switch (ctx->stage) {
             case ST_FREE:
-            stage_free(ctx, &tk, cursor);
+            stage_free(ctx, &tk);
             break;
 
             case ST_INSTR_FETCH:
@@ -166,15 +169,17 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
         }
 
         if (tk.type == TK_NEWLINE) {
-            ctx->current_column = 1;
+            ctx->current_column = 0;
             ctx->current_line++;
         }
 
     }
     if (ctx->stage == ST_FINISH) {
-        correct_labels(ctx);
-        write_to_file(&ctx->dest, ctx->instruction_buffer, ctx->buffer_cursor);
-        printf("File assembled successfully. Lines read: %d:%d\n", ctx->current_line, ctx->current_column);
+        if (correct_labels(ctx)) {
+            write_to_file(&ctx->dest, ctx->instruction_buffer, ctx->buffer_cursor);
+            printf("File assembled successfully. Lines read: %d:%d\n", ctx->current_line, ctx->current_column);
+        }
+        else printf("File assembly failed due to the error above.\n");
     }
     else {
         printf("File assembly failed due to the error above.\n");
@@ -189,7 +194,7 @@ void assemble(const wchar_t *filename, const wchar_t *dst_filename) {
 }
 
 
-void stage_free(ParserContext *ctx, Token *tk, unsigned char *nearby) {
+void stage_free(ParserContext *ctx, Token *tk) {
     if (tk->type == TK_INSTRUCTION) {
         ctx->stage = ST_INSTR_FETCH;
         ctx->target_instr = tk->instr_type;
@@ -199,14 +204,12 @@ void stage_free(ParserContext *ctx, Token *tk, unsigned char *nearby) {
         ctx->stage = ST_FINISH;
     }
     else if (tk->type  == TK_LABEL) {
-        ctx->current_line++;
-        ctx->current_column = 0;
         LabelRecord rec = {.string_hash = tk->label_hash, .next_instruction_offset = ctx->buffer_cursor};
         array_push(ctx->label_records, rec);
     }
     else if (tk->type == TK_BULLSHIT) {
         ctx->stage = ST_ERROR;
-        printf("Unidentified symbol at line %d:%d (near %.6s)\n", ctx->current_line, ctx->current_column, nearby);
+        printf("Unidentified symbol at line %d:%d (near %.12s)\n", ctx->current_line, ctx->current_column, tk->debug_address);
     }
 }
 
@@ -227,7 +230,7 @@ void stage_instr_fetch(ParserContext *ctx, Token *tk) {
         }
         return;
     }
-    printf("%s Instruction syntax error at line %d:%d\n", md->name, ctx->current_line, ctx->current_column);
+    printf("%s Instruction syntax error at line %d:%d (near %.12s)\n", md->name, ctx->current_line, ctx->current_column, tk->debug_address);
     ctx->stage = ST_ERROR;
 }
 
@@ -270,7 +273,8 @@ void make_instruction_binary(ParserContext *ctx) {
 
 
             case TK_LABEL:
-            RequestLabel req = {.string_hash = tok->label_hash, .parent_instruction_offset = ctx->buffer_cursor, .offset_in_instruction = 16 - bits_remaining};
+            RequestLabel req = {.string_hash = tok->label_hash, .parent_instruction_offset = ctx->buffer_cursor, 
+                                .offset_in_instruction = 16 - bits_remaining, .line = ctx->current_line};
             array_push(ctx->requesting_labels, req);
             bits_remaining = 0;
             break;
@@ -304,17 +308,24 @@ bool correct_labels(ParserContext *ctx) {
     ArrayHeader *requests_head = get_header(ctx->requesting_labels);
     ArrayHeader *records_head = get_header(ctx->label_records);
 
+    bool found = false;
     for (int i = 0; i < requests_head->length; i++) {
         for (int a = 0; a < records_head->length; a++) {
             if (ctx->requesting_labels[i].string_hash == ctx->label_records[a].string_hash) {
                 bool r = write_label_data(ctx->instruction_buffer, &ctx->label_records[a], &ctx->requesting_labels[i]);
                 if (r == false) {
-                    printf("One of your labels cant be fit into an instruction. idk which label it is");
+                    printf("Label on line %d cannot be reached, out of bounds.\n", ctx->requesting_labels[i].line);
                     return false;
                 }
+                found = true;
                 break;
             }
         }
+        if (!found) {
+            printf("Label on line %d cannot be identified.\n", ctx->requesting_labels[i].line);
+            return false;
+        }
+        found = false;
     }
     return true;
 }
