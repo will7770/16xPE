@@ -29,8 +29,8 @@ void get_file(const wchar_t *filename, FileMap *fm, char mode) {
     );
     if (fd == INVALID_HANDLE_VALUE) {
         DWORD dwError = GetLastError();
-        wprintf(L"Could not open file. Error code: 0x%X\n", dwError);
-        return;
+        wprintf(L"Could not open file %ls. Windows error code: 0x%X\n", filename, dwError);
+        exit(1);
     }
     
     LARGE_INTEGER filesize;
@@ -54,7 +54,7 @@ void write_to_file(FileMap *file, unsigned char *data, int size) {
 
     if (!res) {
         DWORD dwError = GetLastError();
-        wprintf(L"Could not write to file. Error code: 0x%X\n", dwError);
+        wprintf(L"Could not write to file. Windows error code: 0x%X\n", dwError);
         return;
     }
 }
@@ -67,7 +67,7 @@ int read_file_into(FileMap *file, unsigned char *dst, unsigned int bufsize) {
 
     if (!res) {
         DWORD dwError = GetLastError();
-        wprintf(L"Could not read file. Error code: 0x%X\n", dwError);
+        wprintf(L"Could not read file. Windows error code: 0x%X\n", dwError);
         return 0;
     }
 

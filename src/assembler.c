@@ -19,6 +19,10 @@ static const struct instr_metadata instr_md_table[INSTR_END] = {
     [LW] = { "lw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SB] = { "sb", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [LB] = { "lb", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [AND] = { "and", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [OR] = { "or", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [SLL] = { "sll", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [SRL] = { "srl", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [JEQ] = { "jeq", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 6 },
     [JLE] = { "jle", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 6 },
     [JMP] = { "jmp", { TK_LABEL, TK_NEWLINE }, 2 },
@@ -39,7 +43,7 @@ Token get_token(unsigned char **cursor) {
     bool reading_comment = false;
     for (;;work_mem++) {
         if (reading_comment == true) {
-            if (*work_mem == '\r' || *work_mem == '\0') break;
+            if (*work_mem == '\r' || *work_mem == '\n' || *work_mem == '\0') break;
         }
         else {
             if (*work_mem == '#') reading_comment = true;
@@ -49,15 +53,11 @@ Token get_token(unsigned char **cursor) {
     }
 
     // count length by incrementing and stopping at next delimeter
-    bool reading_label = false;
-    token.length = 1;
+    token.length = 0;
     for (;;token.length++) {
-        char lookahead = work_mem[token.length];
-        if (*work_mem == '.' && reading_label == false) {
-            reading_label = true;
-            token.length = 0;
-        }
-        else if (isspace(lookahead) || lookahead == '\0' || lookahead == ',' || lookahead == '#') {
+        char l_symbol = work_mem[token.length];
+        if (isspace(l_symbol) || l_symbol == '\0' || l_symbol == ',' || l_symbol == '#') {
+            if (token.length == 0) token.length++; // for single symbols
             break;
         }
     }
@@ -77,9 +77,8 @@ Token get_token(unsigned char **cursor) {
         token.type = TK_LABEL;
         token.label_hash = hash_string(work_mem + 1, token.length-1);
     }
-    else if (symbol == '\r' && lookahead == '\n') {
+    else if ((symbol == '\r' && lookahead == '\n') || symbol == '\n') {
         token.type = TK_NEWLINE;
-        token.length++;
     }
     // regs
     else if ((token.length == 2) && (symbol == 'x' || symbol == 'X') && (lookahead >= '0' && lookahead <= '7')) {
