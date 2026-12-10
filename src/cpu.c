@@ -69,6 +69,38 @@ void exec_sub(Device *dev, unsigned short buffer) {
 }
 
 
+void exec_and(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+
+    *reg1 &= *reg2;
+}
+
+
+void exec_or(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+
+    *reg1 |= *reg2;
+}
+
+
+void exec_sll(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+
+    *reg1 <<= *reg2;
+}
+
+
+void exec_srl(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+
+    *reg1 >>= *reg2;
+}
+
+
 void exec_lw(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
     _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
@@ -142,6 +174,10 @@ static const exec_func instruction_executors[INSTR_END] = {
     [ADDI] = exec_addi,
     [ADD] = exec_add,
     [SUB] = exec_sub,
+    [AND] = exec_and,
+    [OR] = exec_or,
+    [SLL] = exec_sll,
+    [SRL] = exec_srl,
     [LW] = exec_lw,
     [SW] = exec_sw,
     [LB] = exec_lb,
