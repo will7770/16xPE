@@ -241,7 +241,7 @@ void make_instruction_binary(ParserContext *ctx) {
     unsigned short buffer = 0;
     unsigned char bits_remaining = 16;
 
-    bits_remaining -= 4;
+    bits_remaining -= 5;
     buffer |= (ctx->target_instr << bits_remaining);
 
     for (int i = 0; i < ctx->instr_tpl_step; i++) {
@@ -254,8 +254,7 @@ void make_instruction_binary(ParserContext *ctx) {
 
 
             case TK_IMMEDIATE:
-            int compacted_int = tok->imm;
-            compacted_int = (compacted_int << (32 - bits_remaining)) >> (32 - bits_remaining);
+            short compacted_int = ((short)(tok->imm << (16 - bits_remaining))) >> (16 - bits_remaining);
 
             if (compacted_int != tok->imm) {
                 printf("Immediate overflow error at %d:%d. Should be +-%d\n", ctx->current_line, ctx->current_column, ((1U << (bits_remaining-1))));
@@ -290,7 +289,7 @@ bool write_label_data(unsigned char *instruction_buffer, LabelRecord *rec, Reque
     char i_off = request->offset_in_instruction;
 
     short label_offset = rec->next_instruction_offset - request->parent_instruction_offset;
-    short shifted = ((label_offset << i_off) >> i_off);
+    short shifted = ((short)(label_offset << i_off) >> i_off);
 
     if (shifted != label_offset) {
         return false;
@@ -312,7 +311,7 @@ bool correct_labels(ParserContext *ctx) {
             if (ctx->requesting_labels[i].string_hash == ctx->label_records[a].string_hash) {
                 bool r = write_label_data(ctx->instruction_buffer, &ctx->label_records[a], &ctx->requesting_labels[i]);
                 if (r == false) {
-                    short max_offset = 1 << (16 - ctx->requesting_labels[i].offset_in_instruction);
+                    short max_offset = 1 << (16 - ctx->requesting_labels[i].offset_in_instruction - 1);
                     printf("Label on line %d cannot be reached, out of bounds. Maximum offset: +-%d\n", ctx->requesting_labels[i].line, max_offset);
                     return false;
                 }

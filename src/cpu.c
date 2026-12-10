@@ -8,9 +8,9 @@
 
 typedef unsigned short _register;
 
-#define GET_INSTRUCTION(buf) ((0xF000 & buf) >> 12)
-#define GET_FIRST_REG(buf) ((0x0E00 & buf) >> 9)
-#define GET_SECOND_REG(buf) ((0x01C0 & buf) >> 6)
+#define GET_INSTRUCTION(buf) ((0xF800 & buf) >> 11)
+#define GET_FIRST_REG(buf) ((0x0700 & buf) >> 8)
+#define GET_SECOND_REG(buf) ((0x00E0 & buf) >> 5)
 #define GET_IMMEDIATE_U(offset, buf) (((1U << (16 - offset)) - 1) & buf)
 #define GET_IMMEDIATE_S(offset, buf) ((short)((((1U << (16 - offset)) - 1) & buf) << offset) >> offset)
 
@@ -48,7 +48,7 @@ void exec_syscall(Device *dev, unsigned short buffer) {
 
 void exec_addi(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    short i = (short)GET_IMMEDIATE_S(7, buffer);
+    short i = (short)GET_IMMEDIATE_S(8, buffer);
     *reg1 += i;
 }
 
@@ -137,7 +137,7 @@ void exec_jle(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
     _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
 
-    short offset = (short)GET_IMMEDIATE_S(10, buffer);
+    short offset = (short)GET_IMMEDIATE_S(11, buffer);
 
     if (*reg1 < *reg2) {
         dev->cpu.PC += offset - 2; // to counter pc increment
@@ -149,7 +149,7 @@ void exec_jeq(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
     _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
 
-    short offset = (short)GET_IMMEDIATE_S(10, buffer);
+    short offset = (short)GET_IMMEDIATE_S(11, buffer);
 
     if (*reg1 == *reg2) {
         dev->cpu.PC += offset - 2;
@@ -158,7 +158,7 @@ void exec_jeq(Device *dev, unsigned short buffer) {
 
 
 void exec_jmp(Device *dev, unsigned short buffer) {
-    short offset = (short)GET_IMMEDIATE_S(4, buffer);
+    short offset = (short)GET_IMMEDIATE_S(5, buffer);
 
     dev->cpu.PC += offset - 2;
 }
