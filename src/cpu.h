@@ -4,11 +4,13 @@
 
 
 #define ADDRESSABLE_MEM 0xFFFF
-
+#define ZFLAG 0x0001
+#define SFLAG 0x0002
 
 typedef struct {
+    unsigned short cflags;
     unsigned short PC;
-    unsigned short reg_file[8];
+    unsigned short reg_file[16];
 } CPU;
 
 

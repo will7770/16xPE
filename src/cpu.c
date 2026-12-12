@@ -9,10 +9,15 @@
 typedef unsigned short _register;
 
 #define GET_INSTRUCTION(buf) ((0xF800 & buf) >> 11)
-#define GET_FIRST_REG(buf) ((0x0700 & buf) >> 8)
-#define GET_SECOND_REG(buf) ((0x00E0 & buf) >> 5)
+#define GET_FIRST_REG(buf) ((0x0780 & buf) >> 7)
+#define GET_SECOND_REG(buf) ((0x0078 & buf) >> 3)
 #define GET_IMMEDIATE_U(offset, buf) (((1U << (16 - offset)) - 1) & buf)
 #define GET_IMMEDIATE_S(offset, buf) ((short)((((1U << (16 - offset)) - 1) & buf) << offset) >> offset)
+
+
+#define UNPACK_OPERANDS(dev, buf, r1, r2)                       \
+_register *r1 = &dev->cpu.reg_file[GET_FIRST_REG(buf)];         \
+_register *r2 = &dev->cpu.reg_file[GET_SECOND_REG(buf)];        \
 
 
 
@@ -29,8 +34,8 @@ void syscall_write(Device *dev) {
 
 
 void syscall_regdump(Device *dev) {
-    for (int i = 0; i < 8; i++) {
-        printf("%hu\n", dev->cpu.reg_file[i]);
+    for (int i = 0; i < 16; i++) {
+        printf("x%d: %hu\n", i, dev->cpu.reg_file[i]);
     }
 }
 
@@ -48,111 +53,105 @@ void exec_syscall(Device *dev, unsigned short buffer) {
 
 void exec_addi(Device *dev, unsigned short buffer) {
     _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    short i = (short)GET_IMMEDIATE_S(8, buffer);
+    short i = (short)GET_IMMEDIATE_S(9, buffer);
     *reg1 += i;
 }
 
 
 void exec_add(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 += *reg2;
 }
 
 
 void exec_sub(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 -= *reg2;
 }
 
 
 void exec_and(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 &= *reg2;
 }
 
 
 void exec_or(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 |= *reg2;
 }
 
 
 void exec_sll(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 <<= *reg2;
 }
 
 
 void exec_srl(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 >>= *reg2;
 }
 
 
 void exec_lw(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     memcpy(reg1, &dev->RAM[*reg2], sizeof(unsigned short));
 }
 
 
 void exec_sw(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     memcpy(&dev->RAM[*reg1], reg2, sizeof(unsigned short));
 }
 
 
 void exec_lb(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     memcpy(reg1, &dev->RAM[*reg2], sizeof(unsigned char));
 }
 
 
 void exec_sb(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
-
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     memcpy(&dev->RAM[*reg1], reg2, sizeof(unsigned char));
 }
 
 
-void exec_jle(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+void exec_mov(Device *dev, unsigned short buffer) {
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
+    *reg1 = *reg2;
+}
 
-    short offset = (short)GET_IMMEDIATE_S(11, buffer);
 
+void exec_cmp(Device *dev, unsigned short buffer) {
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
+
+    if (*reg1 == *reg2) {
+        dev->cpu.cflags |= ZFLAG;
+    }
     if (*reg1 < *reg2) {
+        dev->cpu.cflags |= SFLAG;
+    }
+}
+
+
+void exec_jle(Device *dev, unsigned short buffer) {
+    short offset = (short)GET_IMMEDIATE_S(5, buffer);
+
+    if (dev->cpu.cflags & ZFLAG || dev->cpu.cflags & SFLAG) {
         dev->cpu.PC += offset - 2; // to counter pc increment
+        dev->cpu.cflags = 0;
     }
 }
 
 
 void exec_jeq(Device *dev, unsigned short buffer) {
-    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
-    _register *reg2 = &dev->cpu.reg_file[GET_SECOND_REG(buffer)];
+    short offset = (short)GET_IMMEDIATE_S(5, buffer);
 
-    short offset = (short)GET_IMMEDIATE_S(11, buffer);
-
-    if (*reg1 == *reg2) {
+    if (dev->cpu.cflags & ZFLAG) {
         dev->cpu.PC += offset - 2;
+        dev->cpu.cflags = 0;
     }
 }
 
@@ -182,6 +181,8 @@ static const exec_func instruction_executors[INSTR_END] = {
     [SW] = exec_sw,
     [LB] = exec_lb,
     [SB] = exec_sb,
+    [MOV] = exec_mov,
+    [CMP] = exec_cmp,
     [JEQ] = exec_jeq,
     [JLE] = exec_jle,
     [JMP] = exec_jmp,
@@ -191,7 +192,7 @@ static const exec_func instruction_executors[INSTR_END] = {
 
 
 
-void set_program_counter(wchar_t *bin_filename, Device *dev) {
+void set_cpu_state(wchar_t *bin_filename, Device *dev) {
     FileMap fm = {0};
 
     get_file(bin_filename, &fm, 'r');
@@ -199,6 +200,8 @@ void set_program_counter(wchar_t *bin_filename, Device *dev) {
 
     close_file(&fm);
 
+    dev->active = true;
+    dev->cpu.reg_file[1] = ADDRESSABLE_MEM;
     dev->cpu.PC = 0x0;
 }
 
@@ -207,9 +210,8 @@ void run(wchar_t *bin_filaname) {
     Device dev;
     dev.cpu = (CPU){0};
 
-    set_program_counter(bin_filaname, &dev);
+    set_cpu_state(bin_filaname, &dev);
 
-    dev.active = true;
     while (dev.active) {
         unsigned short buffer;
         memcpy(&buffer, &dev.ROM[dev.cpu.PC], sizeof(unsigned short));

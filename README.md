@@ -13,11 +13,12 @@
 * **Architecture:** Harvard
 * **Word Size:** 16-bit
 * **ISA Type:** Custom RISC
-* **Registers:** General-purpose registers (`x0`–`x7` )
+* **Registers:** General-purpose registers (`x0`–`x15` )
 
 ### Syntax
-* *Mnemonics* have the following syntax: ``mnem op1, op2, op3``, with a newline at the end. That means ``mnem op1, op2 mnem op1, op2`` will lead to syntax error.
-* *Registers* are addressed through x0-x7
+* *Mnemonics* are **case-sensitive** and have the following syntax: ``mnem op1, op2``, with a newline at the end. That means ``mnem op1, op2 mnem op1, op2`` will lead to syntax error.
+* *Registers* are addressed through x0-x15
+> Note that x0 is reserved for constant 0 and x1 is reserved as a stack pointer
 * *Labels* are defined by typing any string with a dot before it. (ex. ``.my_label``)
 * *Comments* are defined by using a ``#``. Everything beyond them on the same line wont be read
 
@@ -32,13 +33,17 @@
 * A C compiler
 
 ### Build & Run
+> [!NOTE]
+> Despite this project being made for windows, msvc wont work with the default makefile. Make sure to change it
+
+
 > Download windows executable OR
 ```bash
 # Clone the repository
 git clone https://github.com/will7770/16xPE.git
 cd 16xPE
 
-# Compile the project (edit the makefile if u need)
+# Compile the project (edit the makefile if you need)
 make
 
 # Assemble (-a flag makes the program assemble your file. -o flag specifies output file)
@@ -60,7 +65,8 @@ addi x1, 10     # Set loop limit (x1 = 10)
 addi x2, 1      # Increment step (x2 = 1)
 
 .loop
-    jeq x1, x0, .end     # If x0 == x1, jump to 'end'
+    cmp x1, x0
+    jeq .end            # If x0 == x1, jump to 'end'
     add x0, x2           # x0 = x0 + 1
     jmp .loop            # Repeat loop
 
@@ -72,20 +78,25 @@ addi x2, 1      # Increment step (x2 = 1)
 
 ## Instruction Set Architecture (ISA)
 
-| Opcode | Mnemonic | Operand 1 | Operand 2 | Operand 3 | Description |
-| :---: | :--- | :---: | :---: | :---: | :--- |
-| `0x00` | **`ADDI`** | `Reg` | `Imm` | `none` | Add immediate value to register |
-| `0x01` | **`ADD`** | `Reg` | `Reg` | `none` | Add second register to the first |
-| `0x02` | **`SUB`** | `Reg` | `Reg` | `none` | Subtract second register from first |
-| `0x03` | **`LW`** | `Reg` | `Reg` | `none` | Load word (16-bit) from data memory |
-| `0x04` | **`LB`** | `Reg` | `Reg` | `none` | Load byte (8-bit) from data memory |
-| `0x05` | **`SW`** | `Reg` | `Reg` | `none` | Store word (16-bit) to data memory |
-| `0x06` | **`SB`** | `Reg` | `Reg` | `none` | Store byte (8-bit) to data memory |
-| `0x07` | **`JEQ`** | `Reg` | `Reg` | `Label` | Jump to label if registers are equal |
-| `0x08` | **`JLE`** | `Reg` | `Reg` | `Label` | Jump to label if first is less or equal |
-| `0x09` | **`JMP`** | `Label` | `none` | `none` | Unconditional jump to label |
-| `0x0A` | **`SYSCALL`** | `none` | `none` | `none` | Trigger a system call (doesnt work, reserved) |
-| `0x0B` | **`KILL`** | `none` | `none` | `none` | Halt processor execution |
+| Opcode | Mnemonic | Operand 1 | Operand 2 | Description |
+| :---: | :--- | :---: | :---: | :--- |
+| `0x00` | **`ADDI`** | `Reg` | `Imm` | Add immediate value to register |
+| `0x01` | **`ADD`** | `Reg` | `Reg` | Add second register to the first |
+| `0x02` | **`SUB`** | `Reg` | `Reg` | Subtract second register from first |
+| `0x03` | **`AND`** | `Reg` | `Reg` | Bitwise AND between two registers |
+| `0x04` | **`OR`** | `Reg` | `Reg` | Bitwise OR between two registers |
+| `0x05` | **`SLL`** | `Reg` | `Reg` | Shift left logical |
+| `0x06` | **`SRL`** | `Reg` | `Reg` | Shift right logical |
+| `0x07` | **`LW`** | `Reg` | `Reg` | Load word (16-bit) from data memory |
+| `0x08` | **`LB`** | `Reg` | `Reg` | Load byte (8-bit) from data memory |
+| `0x09` | **`SW`** | `Reg` | `Reg` | Store word (16-bit) to data memory |
+| `0x0A` | **`SB`** | `Reg` | `Reg` | Store byte (8-bit) to data memory |
+| `0x0B` | **`CMP`** | `Reg` | `Reg` | Compare two registers and set cflags |
+| `0x0C` | **`JEQ`** | `Label` | `none` | Jump to label if equal (reads cflags) |
+| `0x0D` | **`JLE`** | `Label` | `none` | Jump to label if less or equal (reads cflags) |
+| `0x0E` | **`JMP`** | `Label` | `none` | Unconditional jump to label |
+| `0x0F` | **`SYSCALL`** | `none` | `none` | Trigger a system call |
+| `0x10` | **`KILL`** | `none` | `none` | Halt processor execution |
 
 ---
 ### System Calls 
