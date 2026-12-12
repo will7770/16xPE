@@ -14,6 +14,7 @@
 static const struct instr_metadata instr_md_table[INSTR_END] = {
     [ADDI] = { "addi", { TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 4 },
     [ADD] = { "add", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [MUL] = { "mul", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SUB] = { "sub", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SW] = { "sw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [LW] = { "lw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
@@ -22,11 +23,15 @@ static const struct instr_metadata instr_md_table[INSTR_END] = {
     [MOV] = { "mov", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [AND] = { "and", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [OR] = { "or", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [XOR] = { "xor", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SLL] = { "sll", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SRL] = { "srl", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [SRA] = { "srA", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [CMP] = { "cmp", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [JEQ] = { "jeq", { TK_LABEL, TK_NEWLINE }, 2 },
     [JLE] = { "jle", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JNE] = { "jne", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JL] = { "jl", { TK_LABEL, TK_NEWLINE }, 2 },
     [JMP] = { "jmp", { TK_LABEL, TK_NEWLINE }, 2 },
     [KILL] = { "kill", {TK_NEWLINE}, 1},
     [SYSCALL] = { "syscall", { TK_NEWLINE }, 1 },
@@ -255,8 +260,8 @@ void make_instruction_binary(ParserContext *ctx) {
         Token *tok = &ctx->context_tokens[i];
         switch (tok->type) {
             case TK_REGISTER:
-            if (tok->reg_number == 0) {
-                printf("WARNING: you are trying to override the zero register at %d:%d. Make sure its worth it.", ctx->current_line, ctx->current_column);
+            if (tok->reg_number == 0 && bits_remaining <= 7) {
+                printf("WARNING: you are trying to override the zero register at %d:%d. Make sure its worth it.\n", ctx->current_line, ctx->current_column);
             }
             if (tok->reg_number < 0 || tok->reg_number > 15) {
                 printf("Register error at %d:%d. The registers range strictly from x0 to x15.\n", ctx->current_line, ctx->current_column);

@@ -28,7 +28,7 @@ void syscall_write(Device *dev) {
     unsigned short len_in_bytes = cpu->reg_file[5];
 
     for (int i = 0; i < len_in_bytes; i++) {
-        printf("%d\n", dev->RAM[str_pointer + i]);
+        putchar(dev->RAM[str_pointer + i]);
     }
 }
 
@@ -64,6 +64,12 @@ void exec_add(Device *dev, unsigned short buffer) {
 }
 
 
+void exec_mul(Device *dev, unsigned short buffer) {
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
+    *reg1 *= *reg2;
+}
+
+
 void exec_sub(Device *dev, unsigned short buffer) {
     UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 -= *reg2;
@@ -82,6 +88,12 @@ void exec_or(Device *dev, unsigned short buffer) {
 }
 
 
+void exec_xor(Device *dev, unsigned short buffer) {
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
+    *reg1 ^= *reg2;
+}
+
+
 void exec_sll(Device *dev, unsigned short buffer) {
     UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 <<= *reg2;
@@ -91,6 +103,12 @@ void exec_sll(Device *dev, unsigned short buffer) {
 void exec_srl(Device *dev, unsigned short buffer) {
     UNPACK_OPERANDS(dev, buffer, reg1, reg2);
     *reg1 >>= *reg2;
+}
+
+
+void exec_sra(Device *dev, unsigned short buffer) {
+    UNPACK_OPERANDS(dev, buffer, reg1, reg2);
+    *(short*)reg1 >>= *reg2;
 }
 
 
@@ -146,6 +164,26 @@ void exec_jle(Device *dev, unsigned short buffer) {
 }
 
 
+void exec_jne(Device *dev, unsigned short buffer) {
+    short offset = (short)GET_IMMEDIATE_S(5, buffer);
+
+    if (!(dev->cpu.cflags & ZFLAG)) {
+        dev->cpu.PC += offset - 2; // to counter pc increment
+        dev->cpu.cflags = 0;
+    }
+}
+
+
+void exec_jl(Device *dev, unsigned short buffer) {
+    short offset = (short)GET_IMMEDIATE_S(5, buffer);
+
+    if (!(dev->cpu.cflags & ZFLAG) && dev->cpu.cflags & SFLAG) {
+        dev->cpu.PC += offset - 2; // to counter pc increment
+        dev->cpu.cflags = 0;
+    }
+}
+
+
 void exec_jeq(Device *dev, unsigned short buffer) {
     short offset = (short)GET_IMMEDIATE_S(5, buffer);
 
@@ -172,11 +210,14 @@ typedef void (*exec_func)(Device *device, unsigned short buffer);
 static const exec_func instruction_executors[INSTR_END] = {
     [ADDI] = exec_addi,
     [ADD] = exec_add,
+    [MUL] = exec_mul,
     [SUB] = exec_sub,
     [AND] = exec_and,
     [OR] = exec_or,
+    [XOR] = exec_xor,
     [SLL] = exec_sll,
     [SRL] = exec_srl,
+    [SRA] = exec_sra,
     [LW] = exec_lw,
     [SW] = exec_sw,
     [LB] = exec_lb,
@@ -185,6 +226,8 @@ static const exec_func instruction_executors[INSTR_END] = {
     [CMP] = exec_cmp,
     [JEQ] = exec_jeq,
     [JLE] = exec_jle,
+    [JL] = exec_jl,
+    [JNE] = exec_jne,
     [JMP] = exec_jmp,
     [KILL] = exec_kill,
     [SYSCALL] = exec_syscall,

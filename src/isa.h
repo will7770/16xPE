@@ -7,12 +7,15 @@ typedef enum {
     ADDI,
     ADD,
     SUB,
+    MUL,
 
     // logic
     AND,
     OR,
     SLL,
     SRL,
+    SRA,
+    XOR,
 
     // memory
     LW,
@@ -25,6 +28,8 @@ typedef enum {
     CMP,
     JEQ,
     JLE,
+    JL,
+    JNE,
     JMP,
 
     // control

@@ -78,25 +78,33 @@ addi x2, 1      # Increment step (x2 = 1)
 
 ## Instruction Set Architecture (ISA)
 
+
 | Opcode | Mnemonic | Operand 1 | Operand 2 | Description |
 | :---: | :--- | :---: | :---: | :--- |
 | `0x00` | **`ADDI`** | `Reg` | `Imm` | Add immediate value to register |
 | `0x01` | **`ADD`** | `Reg` | `Reg` | Add second register to the first |
 | `0x02` | **`SUB`** | `Reg` | `Reg` | Subtract second register from first |
-| `0x03` | **`AND`** | `Reg` | `Reg` | Bitwise AND between two registers |
-| `0x04` | **`OR`** | `Reg` | `Reg` | Bitwise OR between two registers |
-| `0x05` | **`SLL`** | `Reg` | `Reg` | Shift left logical |
-| `0x06` | **`SRL`** | `Reg` | `Reg` | Shift right logical |
-| `0x07` | **`LW`** | `Reg` | `Reg` | Load word (16-bit) from data memory |
-| `0x08` | **`LB`** | `Reg` | `Reg` | Load byte (8-bit) from data memory |
-| `0x09` | **`SW`** | `Reg` | `Reg` | Store word (16-bit) to data memory |
-| `0x0A` | **`SB`** | `Reg` | `Reg` | Store byte (8-bit) to data memory |
-| `0x0B` | **`CMP`** | `Reg` | `Reg` | Compare two registers and set cflags |
-| `0x0C` | **`JEQ`** | `Label` | `none` | Jump to label if equal (reads cflags) |
-| `0x0D` | **`JLE`** | `Label` | `none` | Jump to label if less or equal (reads cflags) |
-| `0x0E` | **`JMP`** | `Label` | `none` | Unconditional jump to label |
-| `0x0F` | **`SYSCALL`** | `none` | `none` | Trigger a system call |
-| `0x10` | **`KILL`** | `none` | `none` | Halt processor execution |
+| `0x03` | **`MUL`** | `Reg` | `Reg` | Multiply first register by second register |
+| `0x04` | **`AND`** | `Reg` | `Reg` | Bitwise AND between two registers |
+| `0x05` | **`OR`** | `Reg` | `Reg` | Bitwise OR between two registers |
+| `0x06` | **`SLL`** | `Reg` | `Reg` | Shift left logical |
+| `0x07` | **`SRL`** | `Reg` | `Reg` | Shift right logical |
+| `0x08` | **`SRA`** | `Reg` | `Reg` | Shift right arithmetic (sign-extending) |
+| `0x09` | **`XOR`** | `Reg` | `Reg` | Bitwise XOR between two registers |
+| `0x0A` | **`LW`** | `Reg` | `Reg` | Load word (16-bit) from data memory |
+| `0x0B` | **`LB`** | `Reg` | `Reg` | Load byte (8-bit) from data memory |
+| `0x0C` | **`SW`** | `Reg` | `Reg` | Store word (16-bit) to data memory |
+| `0x0D` | **`SB`** | `Reg` | `Reg` | Store byte (8-bit) to data memory |
+| `0x0E` | **`MOV`** | `Reg` | `Reg` | Copy value from second register to first |
+| `0x0F` | **`CMP`** | `Reg` | `Reg` | Compare two registers and set cflags |
+| `0x10` | **`JEQ`** | `Label` | `none` | Jump to label if equal (reads cflags) |
+| `0x11` | **`JLE`** | `Label` | `none` | Jump to label if less or equal (reads cflags) |
+| `0x12` | **`JL`** | `Label` | `none` | Jump to label if less (reads cflags) |
+| `0x13` | **`JNE`** | `Label` | `none` | Jump to label if not equal (reads cflags) |
+| `0x14` | **`JMP`** | `Label` | `none` | Unconditional jump to label |
+| `0x15` | **`SYSCALL`** | `none` | `none` | Trigger a system call |
+| `0x16` | **`KILL`** | `none` | `none` | Halt processor execution |
+
 
 ---
 ### System Calls 
