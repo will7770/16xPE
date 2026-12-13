@@ -14,17 +14,26 @@
 static const struct instr_metadata instr_md_table[INSTR_END] = {
     [ADDI] = { "addi", { TK_REGISTER, TK_COMMA, TK_IMMEDIATE, TK_NEWLINE }, 4 },
     [ADD] = { "add", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [MUL] = { "mul", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SUB] = { "sub", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SW] = { "sw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [LW] = { "lw", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SB] = { "sb", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [LB] = { "lb", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [MOV] = { "mov", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [AND] = { "and", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [OR] = { "or", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [XOR] = { "xor", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SLL] = { "sll", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
     [SRL] = { "srl", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
-    [JEQ] = { "jeq", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 6 },
-    [JLE] = { "jle", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 6 },
+    [SRA] = { "srA", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [CMP] = { "cmp", { TK_REGISTER, TK_COMMA, TK_REGISTER, TK_NEWLINE }, 4 },
+    [JEQ] = { "jeq", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JLE] = { "jle", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JNE] = { "jne", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JL] = { "jl", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JSRA] = { "jsra", { TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 4 },
+    [JRA] = { "jra", { TK_REGISTER, TK_NEWLINE }, 2 },
     [JMP] = { "jmp", { TK_LABEL, TK_NEWLINE }, 2 },
     [KILL] = { "kill", {TK_NEWLINE}, 1},
     [SYSCALL] = { "syscall", { TK_NEWLINE }, 1 },
@@ -47,7 +56,7 @@ Token get_token(unsigned char **cursor) {
         }
         else {
             if (*work_mem == '#') reading_comment = true;
-            else if (*work_mem != ' ') break;
+            else if (*work_mem != ' ' && *work_mem != '\t') break;
         }
 
     }
@@ -81,15 +90,20 @@ Token get_token(unsigned char **cursor) {
         token.type = TK_NEWLINE;
     }
     // regs
-    else if ((token.length == 2) && (symbol == 'x' || symbol == 'X') && (lookahead >= '0' && lookahead <= '7')) {
-        token.type = TK_REGISTER;
-        token.reg_number = lookahead - '0';
+    else if (symbol == 'x' || symbol == 'X') {
+        char *bad_addr;
+        int tmp = (int)strtol(work_mem+1, &bad_addr, 10);
+        if (bad_addr != work_mem && (isspace(*bad_addr) || *bad_addr == '#' || *bad_addr == ',' || *bad_addr == '\0')) {
+            token.type = TK_REGISTER;
+            token.reg_number = tmp;
+        }
+
     }
     // immediate values 
     else if ((symbol >= '0' && symbol <= '9') || symbol == '-') {
         char *bad_addr;
         int tmp = (int)strtol(work_mem, &bad_addr, 0);
-        if (bad_addr != work_mem && isspace(*bad_addr)) {
+        if (bad_addr != work_mem && (isspace(*bad_addr) || *bad_addr == '#' || *bad_addr == '\0')) {
             token.type = TK_IMMEDIATE;
             token.imm = tmp;
         }
@@ -241,24 +255,31 @@ void make_instruction_binary(ParserContext *ctx) {
     unsigned short buffer = 0;
     unsigned char bits_remaining = 16;
 
-    bits_remaining -= 4;
+    bits_remaining -= 5;
     buffer |= (ctx->target_instr << bits_remaining);
 
     for (int i = 0; i < ctx->instr_tpl_step; i++) {
         Token *tok = &ctx->context_tokens[i];
         switch (tok->type) {
             case TK_REGISTER:
-            bits_remaining -= 3;
+            if (tok->reg_number == 0 && bits_remaining == 11) {
+                printf("WARNING: you are trying to override the zero register at %d:%d. Make sure its worth it.\n", ctx->current_line, ctx->current_column);
+            }
+            if (tok->reg_number < 0 || tok->reg_number > 15) {
+                printf("Register error at %d:%d. The registers range strictly from x0 to x15.\n", ctx->current_line, ctx->current_column);
+                ctx->stage = ST_ERROR;
+                return;
+            }
+            bits_remaining -= 4;
             buffer |= (tok->reg_number << bits_remaining);
             break;
 
 
             case TK_IMMEDIATE:
-            int compacted_int = tok->imm;
-            compacted_int = (compacted_int << (32 - bits_remaining)) >> (32 - bits_remaining);
+            short compacted_int = ((short)(tok->imm << (16 - bits_remaining))) >> (16 - bits_remaining);
 
             if (compacted_int != tok->imm) {
-                printf("Immediate overflow error at %d:%d. Should be +-%d\n", ctx->current_line, ctx->current_column, ((1U << (bits_remaining-1))));
+                printf("Immediate overflow error at %d:%d. Should be +-%d\n", ctx->current_line, ctx->current_column, ((1U << (bits_remaining-1)))-1);
                 ctx->stage = ST_ERROR;
                 return;
             }
@@ -290,7 +311,7 @@ bool write_label_data(unsigned char *instruction_buffer, LabelRecord *rec, Reque
     char i_off = request->offset_in_instruction;
 
     short label_offset = rec->next_instruction_offset - request->parent_instruction_offset;
-    short shifted = ((label_offset << i_off) >> i_off);
+    short shifted = ((short)(label_offset << i_off) >> i_off);
 
     if (shifted != label_offset) {
         return false;
@@ -312,8 +333,8 @@ bool correct_labels(ParserContext *ctx) {
             if (ctx->requesting_labels[i].string_hash == ctx->label_records[a].string_hash) {
                 bool r = write_label_data(ctx->instruction_buffer, &ctx->label_records[a], &ctx->requesting_labels[i]);
                 if (r == false) {
-                    short max_offset = 1 << (16 - ctx->requesting_labels[i].offset_in_instruction);
-                    printf("Label on line %d cannot be reached, out of bounds. Maximum offset: +-%d\n", ctx->requesting_labels[i].line, max_offset);
+                    short max_offset = 1 << (16 - ctx->requesting_labels[i].offset_in_instruction - 1);
+                    printf("Label on line %d cannot be reached, out of bounds. Maximum offset: +-%d\n", ctx->requesting_labels[i].line, max_offset-1);
                     return false;
                 }
                 found = true;
