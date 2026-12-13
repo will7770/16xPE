@@ -31,6 +31,8 @@ typedef enum {
     JL,
     JNE,
     JMP,
+    JSRA,
+    JRA,
 
     // control
     SYSCALL,

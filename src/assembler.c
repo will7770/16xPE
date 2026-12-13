@@ -32,6 +32,8 @@ static const struct instr_metadata instr_md_table[INSTR_END] = {
     [JLE] = { "jle", { TK_LABEL, TK_NEWLINE }, 2 },
     [JNE] = { "jne", { TK_LABEL, TK_NEWLINE }, 2 },
     [JL] = { "jl", { TK_LABEL, TK_NEWLINE }, 2 },
+    [JSRA] = { "jsra", { TK_REGISTER, TK_COMMA, TK_LABEL, TK_NEWLINE }, 4 },
+    [JRA] = { "jra", { TK_REGISTER, TK_NEWLINE }, 2 },
     [JMP] = { "jmp", { TK_LABEL, TK_NEWLINE }, 2 },
     [KILL] = { "kill", {TK_NEWLINE}, 1},
     [SYSCALL] = { "syscall", { TK_NEWLINE }, 1 },
@@ -91,7 +93,7 @@ Token get_token(unsigned char **cursor) {
     else if (symbol == 'x' || symbol == 'X') {
         char *bad_addr;
         int tmp = (int)strtol(work_mem+1, &bad_addr, 10);
-        if (bad_addr != work_mem && (isspace(*bad_addr) || *bad_addr == '#' || *bad_addr == ',')) {
+        if (bad_addr != work_mem && (isspace(*bad_addr) || *bad_addr == '#' || *bad_addr == ',' || *bad_addr == '\0')) {
             token.type = TK_REGISTER;
             token.reg_number = tmp;
         }
@@ -101,7 +103,7 @@ Token get_token(unsigned char **cursor) {
     else if ((symbol >= '0' && symbol <= '9') || symbol == '-') {
         char *bad_addr;
         int tmp = (int)strtol(work_mem, &bad_addr, 0);
-        if (bad_addr != work_mem && (isspace(*bad_addr) || *bad_addr == '#' )) {
+        if (bad_addr != work_mem && (isspace(*bad_addr) || *bad_addr == '#' || *bad_addr == '\0')) {
             token.type = TK_IMMEDIATE;
             token.imm = tmp;
         }
@@ -260,7 +262,7 @@ void make_instruction_binary(ParserContext *ctx) {
         Token *tok = &ctx->context_tokens[i];
         switch (tok->type) {
             case TK_REGISTER:
-            if (tok->reg_number == 0 && bits_remaining <= 7) {
+            if (tok->reg_number == 0 && bits_remaining == 11) {
                 printf("WARNING: you are trying to override the zero register at %d:%d. Make sure its worth it.\n", ctx->current_line, ctx->current_column);
             }
             if (tok->reg_number < 0 || tok->reg_number > 15) {

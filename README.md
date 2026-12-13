@@ -60,14 +60,14 @@ A program that counts from 0 to 10 and halts execution:
 
 ```nasm
 
-addi x0, 0      # Initialize counter (x0 = 0)
-addi x1, 10     # Set loop limit (x1 = 10)
-addi x2, 1      # Increment step (x2 = 1)
+addi x2, 0      # Initialize counter (x2 = 0)
+addi x3, 10     # Set loop limit (x3 = 10)
+addi x4, 1      # Increment step (x4 = 1)
 
 .loop
-    cmp x1, x0
-    jeq .end            # If x0 == x1, jump to 'end'
-    add x0, x2           # x0 = x0 + 1
+    cmp x3, x2
+    jeq .end             # If x3 == x2, jump to 'end'
+    add x2, x4           # x2 = x2 + 1
     jmp .loop            # Repeat loop
 
 .end
@@ -77,6 +77,7 @@ addi x2, 1      # Increment step (x2 = 1)
 ---
 
 ## Instruction Set Architecture (ISA)
+
 
 
 | Opcode | Mnemonic | Operand 1 | Operand 2 | Description |
@@ -102,8 +103,10 @@ addi x2, 1      # Increment step (x2 = 1)
 | `0x12` | **`JL`** | `Label` | `none` | Jump to label if less (reads cflags) |
 | `0x13` | **`JNE`** | `Label` | `none` | Jump to label if not equal (reads cflags) |
 | `0x14` | **`JMP`** | `Label` | `none` | Unconditional jump to label |
-| `0x15` | **`SYSCALL`** | `none` | `none` | Trigger a system call |
-| `0x16` | **`KILL`** | `none` | `none` | Halt processor execution |
+| `0x15` | **`JSRA`** | `Register` | `Label` | Jump and save return address (next instruction) |
+| `0x16` | **`JRA`** | `Register` | `none` | Jump to saved return address |
+| `0x17` | **`SYSCALL`** | `none` | `none` | Trigger a system call |
+| `0x18` | **`KILL`** | `none` | `none` | Halt processor execution |
 
 
 ---
@@ -125,12 +128,12 @@ System calls are triggered via the `syscall` instruction. The syscall number is 
 * [x] Syntax & grammar validation against instruction templates
 * [x] Assembler pass: translating instructions into binary machine code
 * [x] Label resolution & branching support
-* [x] Basic RISC instruction set (`0x00` – `0x0B`)
+* [x] Basic RISC instruction set 
 * [x] Opcode decoding & execution loop
 
 ### Would be cool
-* [ ] Extended instruction set (bitwise ops, shifts, stack operations)
-* [ ] Syscalls
+* [x] Extended instruction set (bitwise ops, shifts, stack operations)
+* [x] Syscalls
 
 ### Fully loaded
 * [ ] Local labels

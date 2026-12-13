@@ -159,8 +159,8 @@ void exec_jle(Device *dev, unsigned short buffer) {
 
     if (dev->cpu.cflags & ZFLAG || dev->cpu.cflags & SFLAG) {
         dev->cpu.PC += offset - 2; // to counter pc increment
-        dev->cpu.cflags = 0;
     }
+    dev->cpu.cflags = 0;
 }
 
 
@@ -169,8 +169,8 @@ void exec_jne(Device *dev, unsigned short buffer) {
 
     if (!(dev->cpu.cflags & ZFLAG)) {
         dev->cpu.PC += offset - 2; // to counter pc increment
-        dev->cpu.cflags = 0;
     }
+    dev->cpu.cflags = 0;
 }
 
 
@@ -179,8 +179,8 @@ void exec_jl(Device *dev, unsigned short buffer) {
 
     if (!(dev->cpu.cflags & ZFLAG) && dev->cpu.cflags & SFLAG) {
         dev->cpu.PC += offset - 2; // to counter pc increment
-        dev->cpu.cflags = 0;
     }
+    dev->cpu.cflags = 0;
 }
 
 
@@ -189,8 +189,8 @@ void exec_jeq(Device *dev, unsigned short buffer) {
 
     if (dev->cpu.cflags & ZFLAG) {
         dev->cpu.PC += offset - 2;
-        dev->cpu.cflags = 0;
     }
+    dev->cpu.cflags = 0;
 }
 
 
@@ -198,6 +198,21 @@ void exec_jmp(Device *dev, unsigned short buffer) {
     short offset = (short)GET_IMMEDIATE_S(5, buffer);
 
     dev->cpu.PC += offset - 2;
+}
+
+
+void exec_jsra(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    short offset = (short)GET_IMMEDIATE_S(9, buffer);
+
+    *reg1 = dev->cpu.PC + 2;
+    dev->cpu.PC += offset - 2;
+}
+
+
+void exec_jra(Device *dev, unsigned short buffer) {
+    _register *reg1 = &dev->cpu.reg_file[GET_FIRST_REG(buffer)];
+    dev->cpu.PC = *reg1 - 2;
 }
 
 
@@ -229,6 +244,8 @@ static const exec_func instruction_executors[INSTR_END] = {
     [JL] = exec_jl,
     [JNE] = exec_jne,
     [JMP] = exec_jmp,
+    [JSRA] = exec_jsra,
+    [JRA] = exec_jra,
     [KILL] = exec_kill,
     [SYSCALL] = exec_syscall,
 };

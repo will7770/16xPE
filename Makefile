@@ -3,11 +3,11 @@ BASE_CFLAGS := -municode -Wall
 SRC := $(wildcard src/*.c)
 
 
-MODE ?= debug
+MODE ?= release
 
 ifeq ($(MODE), release)
 	CFLAGS := $(BASE_CFLAGS) -O2
-	OUT_DIR := bin\release
+	OUT_DIR := bin
 else
 	CFLAGS := $(BASE_CFLAGS) -g -O0
 	OUT_DIR := bin\debug
